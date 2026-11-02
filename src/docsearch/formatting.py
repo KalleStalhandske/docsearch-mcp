@@ -23,6 +23,14 @@ def format_results(query: str, results: Sequence[SearchResult]) -> str:
     )
 
 
+def format_nothing_searchable() -> str:
+    """Explain an empty result that rephrasing the query could never improve."""
+    return (
+        "None of the documents searched have any text to search. Either nothing is indexed "
+        "yet, or they are scanned PDFs, which would need OCR. Use list_documents to check."
+    )
+
+
 def format_documents(documents: Sequence[DocumentRecord]) -> str:
     """List indexed documents with their size and when they were ingested."""
     if not documents:
@@ -52,13 +60,15 @@ def format_stats(stats: IndexStats) -> str:
 
 def _format_document(document: DocumentRecord) -> str:
     ingested = document.ingested_at.astimezone(UTC).strftime("%Y-%m-%d %H:%M UTC")
-    size = f"{_count(document.page_count, 'page')}, {_count(document.chunk_count, 'chunk')}"
+    pages = format_count(document.page_count, "page")
+    chunks = format_count(document.chunk_count, "chunk")
     note = ", no extractable text (scanned?)" if document.chunk_count == 0 else ""
     return (
-        f"{document.id}: {document.file_name} - {document.title} ({size}{note}), "
+        f"{document.id}: {document.file_name} - {document.title} ({pages}, {chunks}{note}), "
         f"ingested {ingested}"
     )
 
 
-def _count(number: int, noun: str) -> str:
+def format_count(number: int, noun: str) -> str:
+    """Format a count with its noun, in the singular for exactly one."""
     return f"{number} {noun}" if number == 1 else f"{number} {noun}s"

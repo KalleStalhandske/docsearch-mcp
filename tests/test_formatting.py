@@ -1,6 +1,13 @@
 from datetime import UTC, datetime, timedelta, timezone
 
-from docsearch.formatting import format_documents, format_page, format_results, format_stats
+from docsearch.formatting import (
+    format_count,
+    format_documents,
+    format_nothing_searchable,
+    format_page,
+    format_results,
+    format_stats,
+)
 from docsearch.retrieval.base import SearchResult
 from docsearch.store.models import ChunkRecord, DocumentRecord, EmbeddingInfo, IndexStats
 
@@ -108,3 +115,14 @@ def test_stats_of_an_empty_index_have_no_model() -> None:
     stats = IndexStats(document_count=0, page_count=0, chunk_count=0, embedding=None)
 
     assert "Embedding model: none" in format_stats(stats)
+
+
+def test_counts_use_the_singular_only_for_one() -> None:
+    assert [format_count(n, "page") for n in (0, 1, 2)] == ["0 pages", "1 page", "2 pages"]
+
+
+def test_nothing_searchable_points_to_ocr_and_the_document_list() -> None:
+    text = format_nothing_searchable()
+
+    assert "OCR" in text
+    assert "list_documents" in text

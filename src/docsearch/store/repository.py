@@ -87,15 +87,19 @@ class Repository:
         return [_document_from_row(row) for row in rows]
 
     def find_documents(self, reference: str) -> list[DocumentRecord]:
-        """Return documents whose file name or title contains the reference, ignoring case."""
-        if not reference.strip():
+        """Return the document with this id, or those whose name or title contains the text."""
+        needle = reference.strip().casefold()
+        if not needle:
             return []
+        documents = self.list_documents()
+        by_id = [document for document in documents if str(document.id) == needle]
+        if by_id:
+            return by_id
         # Matching happens in Python because SQLite's LIKE only folds ASCII case,
         # which would miss Swedish letters.
-        needle = reference.casefold()
         return [
             document
-            for document in self.list_documents()
+            for document in documents
             if needle in document.file_name.casefold() or needle in document.title.casefold()
         ]
 

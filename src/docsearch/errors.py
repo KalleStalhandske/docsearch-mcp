@@ -65,3 +65,7 @@ class IngestPathError(DocsearchError):
 
 class ParseError(DocsearchError):
     """A document could not be read, for example because it is corrupt or encrypted."""
+
+
+class InvalidToolInputError(DocsearchError):
+    """The arguments of a tool call failed validation."""

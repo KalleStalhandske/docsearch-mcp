@@ -216,6 +216,22 @@ def test_find_documents_ignores_case_including_swedish_letters(repository: Repos
     assert repository.find_documents("missing") == []
 
 
+def test_find_documents_prefers_an_exact_id_over_a_name_containing_it(
+    repository: Repository,
+) -> None:
+    wanted = repository.save_document(make_document(path="/d/first.pdf", title="First"))
+    repository.save_document(make_document(path=f"/d/report_{wanted}.pdf", title="Report"))
+
+    assert [d.file_name for d in repository.find_documents(str(wanted))] == ["first.pdf"]
+    assert [d.file_name for d in repository.find_documents(f" {wanted} ")] == ["first.pdf"]
+
+
+def test_find_documents_ignores_surrounding_whitespace(repository: Repository) -> None:
+    repository.save_document(make_document(path="/d/databases.pdf"))
+
+    assert len(repository.find_documents("  datab ")) == 1
+
+
 def test_resolve_document_accepts_id_name_and_partial_name(repository: Repository) -> None:
     document_id = repository.save_document(make_document(path="/d/databases.pdf"))
 
