@@ -24,8 +24,8 @@ def test_pages_are_numbered_from_one_and_keep_their_text(tmp_path: Path) -> None
     document = PdfParser().parse(path)
 
     assert [page.page_number for page in document.pages] == [1, 2, 3]
-    assert "Page 2 opens" in document.pages[1].text
-    assert "Page 2 opens" not in document.pages[0].text
+    assert "Section 6 opens" in document.pages[1].text
+    assert "Section 6 opens" not in document.pages[0].text
 
 
 def test_paragraph_breaks_are_recovered_from_line_spacing(tmp_path: Path) -> None:
@@ -34,8 +34,8 @@ def test_paragraph_breaks_are_recovered_from_line_spacing(tmp_path: Path) -> Non
     [page] = PdfParser().parse(path).pages
 
     paragraphs = page.text.split("\n\n")
-    assert len(paragraphs) == 2
-    assert paragraphs[0].startswith("Page 1 opens")
+    assert len(paragraphs) == 5
+    assert paragraphs[0].startswith("Section 3 opens")
     assert paragraphs[1].startswith("The second paragraph")
 
 

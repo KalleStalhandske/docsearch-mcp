@@ -46,16 +46,28 @@ def write_pdf(
 
 
 def prose_pages(count: int = 3) -> list[Page]:
-    """Return multi-paragraph pages resembling a textbook."""
+    """Return pages with enough paragraphs of text to count as prose, not slides."""
     return [
         [
             [
-                f"Page {number} opens with a discussion of relational databases and",
+                f"Section {number * 3} opens with a discussion of relational databases and",
                 "explains how normal forms reduce redundancy in stored tables.",
             ],
             [
                 f"The second paragraph on page {number} covers transactions, which",
                 "keep the data consistent when several clients write at once.",
+            ],
+            [
+                "Indexes speed up reads at the cost of slower writes, so choosing",
+                "them well requires knowing which queries the application runs.",
+            ],
+            [
+                "Query planners estimate the cost of alternative plans from",
+                "statistics about the distribution of values in each column.",
+            ],
+            [
+                "Recovery relies on a write-ahead log, which guarantees that",
+                f"work committed in section {number * 3} survives a crash of the server.",
             ],
         ]
         for number in range(1, count + 1)
