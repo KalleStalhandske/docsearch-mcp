@@ -1,0 +1,70 @@
+"""Builds small PDFs at test time so that no binary fixtures are committed."""
+
+from collections.abc import Sequence
+from pathlib import Path
+from typing import Any
+
+from reportlab.lib.pagesizes import A4
+from reportlab.lib.pdfencrypt import StandardEncryption
+from reportlab.pdfgen.canvas import Canvas
+
+FONT_SIZE = 11
+LINE_SPACING = 14
+PARAGRAPH_SPACING = 30
+TOP = 780
+LEFT = 72
+
+Paragraph = Sequence[str]
+Page = Sequence[Paragraph]
+
+
+def write_pdf(
+    path: Path,
+    pages: Sequence[Page],
+    *,
+    title: str | None = None,
+    password: str | None = None,
+) -> Path:
+    """Write a PDF where each page is a list of paragraphs and each paragraph a list of lines."""
+    options: dict[str, Any] = {}
+    if password is not None:
+        options["encrypt"] = StandardEncryption(password)
+    canvas = Canvas(str(path), pagesize=A4, **options)
+    if title is not None:
+        canvas.setTitle(title)
+    for page in pages:
+        canvas.setFont("Helvetica", FONT_SIZE)
+        y = TOP
+        for paragraph in page:
+            for line in paragraph:
+                canvas.drawString(LEFT, y, line)
+                y -= LINE_SPACING
+            y -= PARAGRAPH_SPACING - LINE_SPACING
+        canvas.showPage()
+    canvas.save()
+    return path
+
+
+def prose_pages(count: int = 3) -> list[Page]:
+    """Return multi-paragraph pages resembling a textbook."""
+    return [
+        [
+            [
+                f"Page {number} opens with a discussion of relational databases and",
+                "explains how normal forms reduce redundancy in stored tables.",
+            ],
+            [
+                f"The second paragraph on page {number} covers transactions, which",
+                "keep the data consistent when several clients write at once.",
+            ],
+        ]
+        for number in range(1, count + 1)
+    ]
+
+
+def slide_pages(count: int = 6) -> list[Page]:
+    """Return short pages resembling a lecture slide deck."""
+    return [
+        [[f"Lecture slide {number}"], [f"Pipelining stage {number}"]]
+        for number in range(1, count + 1)
+    ]
