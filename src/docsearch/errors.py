@@ -60,7 +60,7 @@ class PageNotFoundError(DocsearchError):
 
 
 class IngestPathError(DocsearchError):
-    """The path given to the ingest command does not exist."""
+    """The path given to the ingest command is missing, unreadable or unsupported."""
 
 
 class ParseError(DocsearchError):

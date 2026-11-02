@@ -29,9 +29,13 @@ def db_path(tmp_path: Path) -> Path:
 
 
 @pytest.fixture
-def repository(db_path: Path) -> Iterator[Repository]:
+def blank_repository(db_path: Path) -> Iterator[Repository]:
     connection = open_for_writing(db_path)
-    repo = Repository(connection)
-    repo.set_embedding_info(EmbeddingInfo(model="fake/model", dimension=TEST_DIMENSION))
-    yield repo
+    yield Repository(connection)
     connection.close()
+
+
+@pytest.fixture
+def repository(blank_repository: Repository) -> Repository:
+    blank_repository.set_embedding_info(EmbeddingInfo(model="fake/model", dimension=TEST_DIMENSION))
+    return blank_repository
