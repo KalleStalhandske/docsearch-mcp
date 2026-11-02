@@ -1,0 +1,64 @@
+"""Turns results into citation-friendly text for the model and the command line."""
+
+from collections.abc import Sequence
+from datetime import UTC
+
+from docsearch.retrieval.base import SearchResult
+from docsearch.store.models import DocumentRecord, IndexStats
+
+
+def format_results(query: str, results: Sequence[SearchResult]) -> str:
+    """Format results as a numbered list, labeled with the file name and page to cite."""
+    if not results:
+        return (
+            f"No results for '{query}'. Try rephrasing the query or translating it "
+            "to the language of the documents."
+        )
+    # Labels look unlike anything in a document. A reference list contains lines such as
+    # "[2] Smith, ...", and those must not be mistaken for another result to cite.
+    return "\n\n".join(
+        f"--- Result {number}: {result.chunk.file_name}, page {result.chunk.page_number} ---\n"
+        f"{result.chunk.text}"
+        for number, result in enumerate(results, start=1)
+    )
+
+
+def format_documents(documents: Sequence[DocumentRecord]) -> str:
+    """List indexed documents with their size and when they were ingested."""
+    if not documents:
+        return "No documents are indexed yet. Run `docsearch ingest <path>` to add some."
+    return "\n".join(_format_document(document) for document in documents)
+
+
+def format_page(document: DocumentRecord, page_number: int, text: str) -> str:
+    """Label the text of one page with the file name and page to cite."""
+    return f"{document.file_name}, page {page_number} of {document.page_count}\n\n{text}"
+
+
+def format_stats(stats: IndexStats) -> str:
+    """Summarize the contents of an index."""
+    model = (
+        f"{stats.embedding.model} ({stats.embedding.dimension} dimensions)"
+        if stats.embedding
+        else "none"
+    )
+    return (
+        f"Documents: {stats.document_count}\n"
+        f"Pages: {stats.page_count}\n"
+        f"Chunks: {stats.chunk_count}\n"
+        f"Embedding model: {model}"
+    )
+
+
+def _format_document(document: DocumentRecord) -> str:
+    ingested = document.ingested_at.astimezone(UTC).strftime("%Y-%m-%d %H:%M UTC")
+    size = f"{_count(document.page_count, 'page')}, {_count(document.chunk_count, 'chunk')}"
+    note = ", no extractable text (scanned?)" if document.chunk_count == 0 else ""
+    return (
+        f"{document.id}: {document.file_name} - {document.title} ({size}{note}), "
+        f"ingested {ingested}"
+    )
+
+
+def _count(number: int, noun: str) -> str:
+    return f"{number} {noun}" if number == 1 else f"{number} {noun}s"
