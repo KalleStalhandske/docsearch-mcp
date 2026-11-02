@@ -180,15 +180,14 @@ def test_rebuild_with_an_unusable_model_keeps_the_index(
         def embed_passages(self, texts: Sequence[str]) -> list[list[float]]:
             raise ModelUnavailableError("download failed")
 
-    monkeypatch.setattr(
-        docsearch.cli, "FastEmbedEmbedder", lambda *_args, **_kwargs: Unusable("other/model")
-    )
     capsys.readouterr()
-
-    assert run_ingest(docs, data_dir, "--rebuild") == 1
+    with monkeypatch.context() as patch:
+        patch.setattr(
+            docsearch.cli, "FastEmbedEmbedder", lambda *_args, **_kwargs: Unusable("other/model")
+        )
+        assert run_ingest(docs, data_dir, "--rebuild") == 1
     assert "download failed" in capsys.readouterr().err
 
-    monkeypatch.undo()
     assert main(["stats", *common(data_dir)]) == 0
     assert "Documents: 2" in capsys.readouterr().out
 
