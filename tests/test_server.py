@@ -207,13 +207,18 @@ def test_invalid_prompt_request_is_a_protocol_error_over_the_wire(tmp_path: Path
     anyio.run(exercise)
 
 
-def talk_to_server_process(data_dir: Path, messages: list[dict[str, Any]]) -> list[str]:
+SERVE_DIRECTLY = (
+    "from docsearch.config import load_settings;"
+    "from docsearch.server import serve;"
+    "serve(load_settings())"
+)
+SERVE_THROUGH_CLI = "import sys; from docsearch.cli import main; sys.exit(main(['serve']))"
+
+
+def talk_to_server_process(
+    data_dir: Path, messages: list[dict[str, Any]], script: str = SERVE_DIRECTLY
+) -> list[str]:
     """Send messages one at a time like a real client, and return every line of stdout."""
-    script = (
-        "from docsearch.config import load_settings;"
-        "from docsearch.server import serve;"
-        "serve(load_settings())"
-    )
     process = subprocess.Popen(
         [sys.executable, "-c", script],
         stdin=subprocess.PIPE,
@@ -257,7 +262,8 @@ HANDSHAKE: list[dict[str, Any]] = [
 ]
 
 
-def test_stdout_of_a_real_process_carries_only_json_rpc(tmp_path: Path) -> None:
+@pytest.mark.parametrize("script", [SERVE_DIRECTLY, SERVE_THROUGH_CLI])
+def test_stdout_of_a_real_process_carries_only_json_rpc(tmp_path: Path, script: str) -> None:
     lines = talk_to_server_process(
         tmp_path,
         [
@@ -276,6 +282,7 @@ def test_stdout_of_a_real_process_carries_only_json_rpc(tmp_path: Path) -> None:
                 "params": {"name": "search_documents", "arguments": {"query": "q"}},
             },
         ],
+        script,
     )
 
     responses = [json.loads(line) for line in lines]

@@ -9,7 +9,7 @@ import pytest
 
 from docsearch.config import DEFAULT_MODEL
 from docsearch.embedding.embedder import Embedder, FastEmbedEmbedder
-from docsearch.errors import ModelUnavailableError
+from docsearch.errors import EmbeddingError, ModelUnavailableError
 from tests.fakes import FAKE_DIMENSION, FakeEmbedder
 
 
@@ -226,6 +226,25 @@ def test_download_failure_keeps_the_cause(
 
     with pytest.raises(ModelUnavailableError, match="no connection"):
         FastEmbedEmbedder("known/model", tmp_path, local_files_only=False).embed_query("question")
+
+
+def test_failure_while_embedding_is_reported_with_its_cause(
+    stub_fastembed: type[StubTextEmbedding],
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    def fail(_self: StubTextEmbedding, *_args: Any, **_kwargs: Any) -> Iterator[StubVector]:
+        raise RuntimeError("out of memory")
+        yield
+
+    monkeypatch.setattr(stub_fastembed, "query_embed", fail)
+    monkeypatch.setattr(stub_fastembed, "passage_embed", fail)
+    embedder = FastEmbedEmbedder("known/model", tmp_path, local_files_only=False)
+
+    with pytest.raises(EmbeddingError, match="out of memory"):
+        embedder.embed_query("question")
+    with pytest.raises(EmbeddingError, match="out of memory"):
+        embedder.embed_passages(["text"])
 
 
 def test_fake_embedder_implements_the_protocol_deterministically() -> None:

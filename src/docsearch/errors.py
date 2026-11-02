@@ -47,6 +47,10 @@ class ModelUnavailableError(DocsearchError):
     """The embedding model is unsupported or missing from the local cache."""
 
 
+class EmbeddingError(DocsearchError):
+    """The embedding model was loaded but failed while embedding text."""
+
+
 class DocumentNotFoundError(DocsearchError):
     """No indexed document matches the given reference."""
 

@@ -5,7 +5,7 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import TYPE_CHECKING, NamedTuple, Protocol
 
-from docsearch.errors import ModelUnavailableError
+from docsearch.errors import EmbeddingError, ModelUnavailableError
 
 if TYPE_CHECKING:
     from fastembed import TextEmbedding
@@ -83,13 +83,22 @@ class FastEmbedEmbedder:
         if not texts:
             return []
         prefixed = [f"{self._prefixes.passage}{text}" for text in texts]
-        vectors = self._load().passage_embed(prefixed, batch_size=_BATCH_SIZE)
-        return [vector.tolist() for vector in vectors]
+        model = self._load()
+        # ONNX Runtime raises its own exception types, for example when out of memory.
+        try:
+            vectors = model.passage_embed(prefixed, batch_size=_BATCH_SIZE)
+            return [vector.tolist() for vector in vectors]
+        except Exception as exc:
+            raise EmbeddingError(f"Embedding with {self._model_name} failed: {exc}") from exc
 
     def embed_query(self, text: str) -> list[float]:
         """Embed a search query."""
-        [vector] = self._load().query_embed([f"{self._prefixes.query}{text}"])
-        result: list[float] = vector.tolist()
+        model = self._load()
+        try:
+            [vector] = model.query_embed([f"{self._prefixes.query}{text}"])
+            result: list[float] = vector.tolist()
+        except Exception as exc:
+            raise EmbeddingError(f"Embedding with {self._model_name} failed: {exc}") from exc
         return result
 
     def _load(self) -> "TextEmbedding":
