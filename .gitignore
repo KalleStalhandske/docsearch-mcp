@@ -1,0 +1,37 @@
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+build/
+dist/
+*.egg-info/
+
+# Tool caches and coverage
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/
+.coverage
+.coverage.*
+coverage.xml
+htmlcov/
+
+# Secrets and local configuration
+.env
+.env.*
+
+# Databases and model caches
+*.db
+*.db-*
+*.sqlite*
+/models/
+.cache/
+
+# Documents are never committed; test fixtures are generated at runtime
+*.pdf
+/documents/
+/demo_corpus/
+
+# Claude
+CLAUDE.md
+CLAUDE.local.md
+.claude/

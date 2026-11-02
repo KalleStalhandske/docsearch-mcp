@@ -1,0 +1,62 @@
+[project]
+name = "docsearch-mcp"
+version = "0.1.0"
+description = "Local MCP server that searches your own PDF documents with a hybrid retrieval pipeline"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.12"
+dependencies = [
+    "fastembed>=0.9.1",
+    "mcp>=2.3.0",
+    "pdfplumber>=0.11.10",
+    "pydantic>=2.14.2",
+    "sqlite-vec>=0.1.9",
+]
+
+[build-system]
+requires = ["uv_build>=0.10,<0.11"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "docsearch"
+
+[tool.ruff]
+line-length = 100
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B", "C4", "SIM", "RUF", "PT", "PL", "D"]
+ignore = [
+    "D100", # module purpose is carried by the file name and public docstrings
+    "D104", # same for package __init__ files
+    "D105", # dunder methods have well-known meanings
+    "D107", # constructor arguments are documented on the class
+    "PLR2004", # named constants for every small literal hurt readability in tests and heuristics
+]
+
+[tool.ruff.lint.pydocstyle]
+convention = "pep257"
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["D", "PLR0913"]
+"scripts/**" = ["D"]
+
+[tool.mypy]
+strict = true
+files = ["src", "tests"]
+mypy_path = "src"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-m 'not integration' --strict-markers --cov=docsearch --cov-report=term-missing:skip-covered"
+markers = ["integration: uses the real embedding model, excluded by default"]
+
+[dependency-groups]
+dev = [
+    "mypy>=2.4.1",
+    "pytest>=9.2.0",
+    "pytest-cov>=7.1.0",
+    "reportlab>=5.1.0",
+    "ruff>=0.17.3",
+]
