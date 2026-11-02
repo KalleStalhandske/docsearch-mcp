@@ -68,3 +68,18 @@ def slide_pages(count: int = 6) -> list[Page]:
         [[f"Lecture slide {number}"], [f"Pipelining stage {number}"]]
         for number in range(1, count + 1)
     ]
+
+
+def pages_with_header_and_footer(count: int = 5) -> list[Page]:
+    """Return pages whose first and last lines repeat, as running headers and footers do."""
+    return [
+        [
+            ["Database Systems - Course Compendium"],
+            [
+                f"Unique body text number {number} about query planning and indexes,",
+                f"which is long enough, as case {number} shows, to look like running prose.",
+            ],
+            [f"Department of Computer Science - {number}"],
+        ]
+        for number in range(1, count + 1)
+    ]
