@@ -14,6 +14,9 @@ from pdfplumber.utils.exceptions import PdfminerException
 from docsearch.errors import ParseError
 from docsearch.ingest.parsers.base import ParsedDocument, ParsedPage
 
+# Word gaps scale with the font. pdfplumber's fixed default of 3 points glues together the
+# words of papers set in tight small type, which breaks both keyword search and embeddings.
+_WORD_GAP_FONT_RATIO = 0.15
 _PARAGRAPH_SPACING_FACTOR = 1.3
 _SINGLE_GAP_FACTOR = 1.5
 _TOOL_TITLE_PREFIXES = ("microsoft word - ", "microsoft powerpoint - ")
@@ -76,11 +79,48 @@ def usable_title(metadata: Mapping[str, Any] | None) -> str | None:
 def _parse_page(page: Page, number: int) -> ParsedPage:
     # A Page caches its parsed objects until closed, which adds up over a long textbook.
     try:
-        return ParsedPage(
-            page_number=number, text=join_lines(page.extract_text_lines(return_chars=False))
-        )
+        return ParsedPage(page_number=number, text=_page_text(page))
     finally:
         page.close()
+
+
+def _page_text(page: Page) -> str:
+    # The order stored in the file usually follows the columns of a two-column paper, while
+    # pdfplumber's default order mixes them by reading straight across the page. The cost is
+    # that a file storing its text in some other order is read in that order.
+    upright = page.filter(lambda obj: obj.get("upright", True))
+    text = join_lines(
+        upright.extract_text_lines(
+            return_chars=False, use_text_flow=True, x_tolerance_ratio=_WORD_GAP_FONT_RATIO
+        )
+    )
+    parts = [
+        text,
+        _rotated_text(page, reads_upwards=True),
+        _rotated_text(page, reads_upwards=False),
+    ]
+    return "\n\n".join(part for part in parts if part)
+
+
+def _rotated_text(page: Page, *, reads_upwards: bool) -> str:
+    """Extract sideways text such as margin stamps and chart labels, as one run of words.
+
+    Stored order breaks rotated text into single letters, so positions are used instead. The
+    direction must be given, or text reading upwards comes out backwards. Line structure is
+    dropped because pdfplumber puts each sideways word on a line of its own.
+    """
+
+    def wanted(obj: Mapping[str, Any]) -> bool:
+        return not obj.get("upright", True) and (obj["matrix"][1] > 0) == reads_upwards
+
+    if not any(wanted(char) for char in page.chars):
+        return ""
+    words = page.filter(wanted).extract_words(
+        char_dir_rotated="btt" if reads_upwards else "ttb",
+        line_dir_rotated="ltr" if reads_upwards else "rtl",
+        x_tolerance_ratio=_WORD_GAP_FONT_RATIO,
+    )
+    return " ".join(str(word["text"]) for word in words)
 
 
 def _is_password_error(exc: Exception) -> bool:
@@ -90,7 +130,11 @@ def _is_password_error(exc: Exception) -> bool:
 
 
 def _paragraph_threshold(spacings: Sequence[float], first_line: Mapping[str, Any]) -> float:
-    if len(spacings) >= 2:
-        return statistics.median(spacings) * _PARAGRAPH_SPACING_FACTOR
-    # With a single gap there is no typical spacing to compare with, so line height is used.
-    return (float(first_line["bottom"]) - float(first_line["top"])) * _SINGLE_GAP_FACTOR
+    line_height = float(first_line["bottom"]) - float(first_line["top"])
+    # In stored order, a change of column moves upwards and a subscript can be a tiny step.
+    # Neither says anything about the normal distance between lines.
+    line_steps = [spacing for spacing in spacings if spacing >= line_height / 2]
+    if len(line_steps) >= 2:
+        return statistics.median(line_steps) * _PARAGRAPH_SPACING_FACTOR
+    # Without enough steps there is no typical spacing to compare with, so line height is used.
+    return line_height * _SINGLE_GAP_FACTOR

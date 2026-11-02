@@ -13,6 +13,7 @@ LINE_SPACING = 14
 PARAGRAPH_SPACING = 30
 TOP = 780
 LEFT = 72
+COLUMN_OFFSET = 240
 
 Paragraph = Sequence[str]
 Page = Sequence[Paragraph]
@@ -95,3 +96,59 @@ def pages_with_header_and_footer(count: int = 5) -> list[Page]:
         ]
         for number in range(1, count + 1)
     ]
+
+
+def write_two_column_pdf(path: Path, left: Sequence[str], right: Sequence[str]) -> Path:
+    """Write a page with two columns side by side, stored in reading order."""
+    canvas = Canvas(str(path), pagesize=A4)
+    canvas.setFont("Helvetica", FONT_SIZE)
+    for x, lines in ((LEFT, left), (LEFT + COLUMN_OFFSET, right)):
+        for number, line in enumerate(lines):
+            canvas.drawString(x, TOP - number * LINE_SPACING, line)
+    canvas.showPage()
+    canvas.save()
+    return path
+
+
+def write_tightly_spaced_pdf(path: Path, words: Sequence[str], gap: float = 2.2) -> Path:
+    """Write one line of words separated by a gap narrower than a normal space."""
+    canvas = Canvas(str(path), pagesize=A4)
+    canvas.setFont("Helvetica", FONT_SIZE)
+    x: float = LEFT
+    for word in words:
+        canvas.drawString(x, TOP, word)
+        x += canvas.stringWidth(word, "Helvetica", FONT_SIZE) + gap
+    canvas.showPage()
+    canvas.save()
+    return path
+
+
+def write_letter_spaced_pdf(path: Path, word: str, char_space: float) -> Path:
+    """Write one word with extra space between its letters, as tracked type has."""
+    canvas = Canvas(str(path), pagesize=A4)
+    text = canvas.beginText(LEFT, TOP)
+    text.setFont("Helvetica", FONT_SIZE)
+    text.setCharSpace(char_space)
+    text.textOut(word)
+    canvas.drawText(text)
+    canvas.showPage()
+    canvas.save()
+    return path
+
+
+def write_pdf_with_rotated_stamp(
+    path: Path, lines: Sequence[str], stamp: str, angle: int = 90
+) -> Path:
+    """Write upright lines and a sideways margin stamp, as arXiv papers have."""
+    canvas = Canvas(str(path), pagesize=A4)
+    canvas.setFont("Helvetica", FONT_SIZE)
+    for number, line in enumerate(lines):
+        canvas.drawString(LEFT, TOP - number * LINE_SPACING, line)
+    canvas.saveState()
+    canvas.translate(30, 300)
+    canvas.rotate(angle)
+    canvas.drawString(0, 0, stamp)
+    canvas.restoreState()
+    canvas.showPage()
+    canvas.save()
+    return path
