@@ -28,6 +28,10 @@ class SchemaVersionError(DocsearchError):
     """The database was created by an incompatible version of docsearch."""
 
 
+class CorruptIndexError(DocsearchError):
+    """The index file exists but is not a usable SQLite database."""
+
+
 class ModelMismatchError(DocsearchError):
     """The index was built with a different embedding model than the configured one."""
 
