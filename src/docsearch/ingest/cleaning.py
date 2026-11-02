@@ -2,11 +2,11 @@
 
 import itertools
 import re
-import unicodedata
 from collections import defaultdict
 from collections.abc import Collection, Iterable, Sequence
 
 from docsearch.ingest.parsers.base import ParsedPage
+from docsearch.text import normalize_unicode
 
 _EDGE_LINES = 2
 _MIN_REPEATS = 3
@@ -17,20 +17,6 @@ _MIN_SINGLE_PARITY_RATIO = 0.4
 _SINGLE_PARITY_SHARE = 0.9
 # Three or four occurrences often share a parity by chance, as a slide title can.
 _MIN_SINGLE_PARITY_REPEATS = 5
-
-# NFKC would expand ligatures too, but it also rewrites "n\u00b2" to "n2", which changes
-# the meaning of formulas. So only the ligatures are expanded explicitly.
-_LIGATURES = str.maketrans(
-    {
-        "\ufb00": "ff",
-        "\ufb01": "fi",
-        "\ufb02": "fl",
-        "\ufb03": "ffi",
-        "\ufb04": "ffl",
-        "\ufb05": "st",
-        "\ufb06": "st",
-    }
-)
 
 _SOFT_HYPHEN = "\u00ad"
 _HYPHENS = "-\u2010\u2011"
@@ -56,11 +42,6 @@ def clean_pages(pages: Sequence[ParsedPage]) -> list[ParsedPage]:
         ParsedPage(page_number=page.page_number, text=join_hyphenated_words(text, vocabulary))
         for page, text in zip(pages, texts, strict=True)
     ]
-
-
-def normalize_unicode(text: str) -> str:
-    """Compose characters and expand typographic ligatures."""
-    return unicodedata.normalize("NFC", text).translate(_LIGATURES)
 
 
 def remove_repeated_edges(pages: Sequence[str]) -> list[str]:

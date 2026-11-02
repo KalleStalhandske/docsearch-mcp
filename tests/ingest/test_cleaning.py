@@ -6,12 +6,12 @@ from docsearch.ingest.cleaning import (
     build_vocabulary,
     clean_pages,
     join_hyphenated_words,
-    normalize_unicode,
     normalize_whitespace,
     remove_repeated_edges,
 )
 from docsearch.ingest.parsers.base import ParsedPage
 from docsearch.ingest.parsers.pdf import PdfParser
+from docsearch.text import normalize_unicode
 from tests.pdf_factory import pages_with_header_and_footer, slide_pages, write_pdf
 
 

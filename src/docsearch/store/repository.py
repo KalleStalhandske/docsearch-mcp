@@ -62,7 +62,12 @@ class Repository:
         mixing vectors from two models would silently produce meaningless rankings.
         """
         existing = self.get_embedding_info()
-        if existing is not None and existing != info:
+        same_model = (
+            existing is not None
+            and existing.model.casefold() == info.model.casefold()
+            and existing.dimension == info.dimension
+        )
+        if existing is not None and not same_model:
             raise ModelMismatchError(existing.model, existing.dimension, info.model)
         with self._connection:
             self._connection.executemany(

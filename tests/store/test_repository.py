@@ -54,8 +54,9 @@ def test_recording_a_different_model_is_refused(
     assert repository.get_embedding_info() == EmbeddingInfo(model="fake/model", dimension=4)
 
 
-def test_recording_the_same_model_again_is_allowed(repository: Repository) -> None:
-    repository.set_embedding_info(EmbeddingInfo(model="fake/model", dimension=4))
+@pytest.mark.parametrize("model", ["fake/model", "FAKE/Model"])
+def test_recording_the_same_model_again_is_allowed(repository: Repository, model: str) -> None:
+    repository.set_embedding_info(EmbeddingInfo(model=model, dimension=4))
 
 
 def test_saved_document_is_listed_with_chunk_count(repository: Repository) -> None:
