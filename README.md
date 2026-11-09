@@ -213,7 +213,7 @@ E5-large can be selected with `DOCSEARCH_MODEL`, and its prefixes are applied au
 
 ### Chunking
 
-Text is split at paragraph boundaries, then sentences, then whitespace, with overlap between chunks. Chunks never cross a page boundary, which keeps every citation exact, and `get_page` provides the surrounding text when a passage is cut off. Documents with a median of 500 characters or fewer per page count as slides, and each page stays whole unless it is too long to embed.
+Text is split at paragraph boundaries, then sentences, then whitespace, with overlap between chunks. A numbered section, example or exercise heading, such as "7.5.1 Pipelined Datapath" or "Example 7.3", starts a new chunk and stays with the text after it, so a worked example is not left as the tail of a chunk about something else. Chunks never cross a page boundary, which keeps every citation exact, and `get_page` provides the surrounding text when a passage is cut off. Documents with a median of 500 characters or fewer per page count as slides, and each page stays whole unless it is too long to embed.
 
 ### Starting quickly
 

@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 
-from docsearch.ingest.chunking import chunk_document, is_slide_document, split_text
+from docsearch.ingest.chunking import chunk_document, is_heading, is_slide_document, split_text
 from docsearch.ingest.cleaning import clean_pages
 from docsearch.ingest.parsers.base import ParsedPage
 from docsearch.ingest.parsers.pdf import PdfParser
@@ -255,3 +255,103 @@ def test_generated_slide_pdf_has_one_chunk_per_page(tmp_path: Path) -> None:
 
     assert is_slide_document(pages)
     assert [chunk.page_number for chunk in chunks] == list(range(1, 7))
+
+
+@pytest.mark.parametrize(
+    "paragraph",
+    [
+        "Example 7.3 jal INSTRUCTION",
+        "Example e9.7 PULSE-WIDTH MODULATION (PWM)",
+        "Exercise 6.49 Consider how far jal instructions can jump",
+        "7.5.1 Pipelined Datapath",
+        "A.2 Logic Gates",
+        "Uppgift 3 Normalisering",
+        "Övning 2.1 Transaktioner",
+    ],
+)
+def test_section_example_and_exercise_headings_are_recognized(paragraph: str) -> None:
+    assert is_heading(paragraph)
+
+
+@pytest.mark.parametrize(
+    "paragraph",
+    [
+        "Figure 7.44 Data flow during the JAL state",
+        "Table 7.6 Main Decoder truth table enhanced to support jal",
+        "3.5 volts is the supply voltage",
+        "0.5 0.25 0.125",
+        "Example 7.3 shows how jal is encoded:",
+        "Example 7.3 Why does jal need a link?",
+        "Example 7.3 jal INSTRUCTION\nShow how to change the processor",
+        "The example below shows a jal instruction",
+        "Example 7.3 " + "x" * 100,
+    ],
+)
+def test_captions_sentences_and_long_paragraphs_are_not_headings(paragraph: str) -> None:
+    assert not is_heading(paragraph)
+
+
+def test_a_heading_starts_a_new_chunk_without_overlap_and_joins_its_text() -> None:
+    before = ("The addi instruction needs no new hardware. " * 3).strip()
+    text = f"{before}\n\nExample 7.3 jal INSTRUCTION\n\njal writes PC+4 to rd."
+
+    chunks = split_text(text, 400, 50)
+
+    assert chunks == [before, "Example 7.3 jal INSTRUCTION\njal writes PC+4 to rd."]
+
+
+def test_a_heading_after_very_short_text_does_not_end_the_chunk() -> None:
+    text = "A short line.\n\n7.3 Single-Cycle Processor\n\nThe datapath is built next."
+
+    assert split_text(text, 400, 50) == [
+        "A short line.\n\n7.3 Single-Cycle Processor\nThe datapath is built next."
+    ]
+
+
+def test_consecutive_headings_stay_together_with_their_text() -> None:
+    before = ("Earlier text about something else. " * 4).strip()
+    text = f"{before}\n\n7.1 Introduction\n\n7.1.1 Overview\n\nThe body text."
+
+    chunks = split_text(text, 400, 50)
+
+    assert chunks == [before, "7.1 Introduction\n7.1.1 Overview\nThe body text."]
+
+
+def test_a_heading_at_the_end_of_the_text_stays_in_the_last_chunk() -> None:
+    before = ("Earlier text about something else. " * 4).strip()
+
+    chunks = split_text(f"{before}\n\nExample 7.4 NEXT TOPIC", 400, 50)
+
+    assert chunks == [f"{before}\n\nExample 7.4 NEXT TOPIC"]
+
+
+def test_a_heading_is_never_alone_before_a_paragraph_that_nearly_fills_a_chunk() -> None:
+    before = ("Earlier text about something else. " * 4).strip()
+    paragraph = ("Word " * 75).strip()
+    text = f"{before}\n\nExample 7.3 jal INSTRUCTION\n\n{paragraph}"
+
+    chunks = split_text(text, 400, 50)
+
+    assert chunks[1].startswith("Example 7.3 jal INSTRUCTION\nWord Word")
+    assert all(not is_heading(chunk) for chunk in chunks)
+
+
+@pytest.mark.parametrize(("size", "overlap"), [(20, 0), (60, 59), (200, 30), (1000, 150)])
+def test_chunks_with_headings_respect_size_and_keep_every_word(size: int, overlap: int) -> None:
+    tokens = [f"p{p}s{s}" for p in range(6) for s in range(40)]
+    paragraphs = [" ".join(tokens[start : start + 40]) for start in range(0, len(tokens), 40)]
+    headings = ["7.5.1 Pipelined Datapath", "Example 7.3 jal INSTRUCTION"]
+    text = "\n\n".join(f"{headings[i % 2]}\n\n{body}" for i, body in enumerate(paragraphs))
+
+    chunks = split_text(text, size, overlap)
+
+    assert all(0 < len(chunk) <= size for chunk in chunks)
+    words = [word for chunk in chunks for word in chunk.split()]
+    known = set(tokens)
+    assert list(dict.fromkeys(word for word in words if word in known)) == tokens
+
+
+def test_tiny_chunks_with_a_heading_are_never_empty_or_too_long() -> None:
+    chunks = split_text("Example 7.3 jal\n\nbody text", 3, 0)
+
+    assert all(0 < len(chunk) <= 3 for chunk in chunks)
