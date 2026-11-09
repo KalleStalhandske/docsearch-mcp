@@ -17,6 +17,9 @@ COLUMN_OFFSET = 240
 
 Paragraph = Sequence[str]
 Page = Sequence[Paragraph]
+# The page index where a numbering range starts, its style such as "ROMAN_LOWER" or
+# "ARABIC", and its first number.
+PageLabelRange = tuple[int, str | None, int | None]
 
 
 def write_pdf(
@@ -25,6 +28,7 @@ def write_pdf(
     *,
     title: str | None = None,
     password: str | None = None,
+    page_labels: Sequence[PageLabelRange] = (),
 ) -> Path:
     """Write a PDF where each page is a list of paragraphs and each paragraph a list of lines."""
     options: dict[str, Any] = {}
@@ -33,6 +37,8 @@ def write_pdf(
     canvas = Canvas(str(path), pagesize=A4, **options)
     if title is not None:
         canvas.setTitle(title)
+    for page_index, style, start in page_labels:
+        canvas.addPageLabel(page_index, style=style, start=start)
     for page in pages:
         canvas.setFont("Helvetica", FONT_SIZE)
         y = TOP

@@ -335,3 +335,24 @@ def test_generated_pdf_with_headers_and_footers_is_cleaned(tmp_path: Path) -> No
         if number > 1:
             assert page.text.startswith(f"Unique body text number {number}")
             assert "Department of Computer Science" not in page.text
+
+
+def test_clean_pages_labels_pages_with_numbers_that_cleaning_removes() -> None:
+    pages = [
+        ParsedPage(page_number=index, text=f"{body(index)}\n\n{index + 20}")
+        for index in range(1, 6)
+    ]
+
+    cleaned = clean_pages(pages)
+
+    assert [page.label for page in cleaned] == ["21", "22", "23", "24", "25"]
+    assert all(page.text == body(page.page_number) for page in cleaned)
+
+
+def test_clean_pages_prefers_labels_from_the_parser() -> None:
+    pages = [
+        ParsedPage(page_number=index, text=f"{body(index)}\n\n{index + 20}", label=f"A-{index}")
+        for index in range(1, 4)
+    ]
+
+    assert [page.label for page in clean_pages(pages)] == ["A-1", "A-2", "A-3"]

@@ -1,18 +1,22 @@
 """PDF parsing with pdfplumber."""
 
 import itertools
+import logging
 import statistics
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
 import pdfplumber
-from pdfminer.pdfdocument import PDFPasswordIncorrect
+from pdfminer.pdfdocument import PDFDocument, PDFNoPageLabels, PDFPasswordIncorrect
+from pdfminer.pdfexceptions import PDFException
 from pdfplumber.page import Page
 from pdfplumber.utils.exceptions import PdfminerException
 
 from docsearch.errors import ParseError
 from docsearch.ingest.parsers.base import ParsedDocument, ParsedPage
+
+logger = logging.getLogger(__name__)
 
 # Word gaps scale with the font. pdfplumber's fixed default of 3 points glues together the
 # words of papers set in tight small type, which breaks both keyword search and embeddings.
@@ -37,8 +41,12 @@ class PdfParser:
         # bad file must not stop a whole ingestion run.
         try:
             with pdfplumber.open(path) as pdf:
+                labels = embedded_page_labels(pdf.doc, len(pdf.pages))
                 pages = [
-                    _parse_page(page, number) for number, page in enumerate(pdf.pages, start=1)
+                    _parse_page(page, number, label)
+                    for number, (page, label) in enumerate(
+                        zip(pdf.pages, labels, strict=True), start=1
+                    )
                 ]
                 return ParsedDocument(title=usable_title(pdf.metadata), pages=pages)
         except Exception as exc:
@@ -67,6 +75,28 @@ def join_lines(lines: Sequence[Mapping[str, Any]]) -> str:
     return "".join(parts)
 
 
+def embedded_page_labels(document: PDFDocument, page_count: int) -> list[str | None]:
+    """Return the page labels stored in the PDF, or None for every page if it has none.
+
+    Some producers store labels that only repeat the PDF page numbers. Those say nothing
+    about the printed numbers, so they are treated as missing and detection can run instead.
+    """
+    missing: list[str | None] = [None] * page_count
+    # Labels are optional metadata, so a damaged entry must not stop the document from being
+    # read. pdfminer only reads the label ranges while iterating, where any error can surface.
+    try:
+        labels = list(itertools.islice(document.get_page_labels(), page_count))
+    except PDFNoPageLabels:
+        return missing
+    except (PDFException, KeyError, TypeError, ValueError) as exc:
+        logger.debug("Ignoring unreadable page labels: %s", exc)
+        return missing
+    if all(label == str(number) for number, label in enumerate(labels, start=1)):
+        return missing
+    found: list[str | None] = [label or None for label in labels]
+    return found + missing[len(found) :]
+
+
 def usable_title(metadata: Mapping[str, Any] | None) -> str | None:
     """Return the embedded title unless it is empty or an authoring tool's default."""
     title = str((metadata or {}).get("Title") or "").strip()
@@ -76,10 +106,10 @@ def usable_title(metadata: Mapping[str, Any] | None) -> str | None:
     return title
 
 
-def _parse_page(page: Page, number: int) -> ParsedPage:
+def _parse_page(page: Page, number: int, label: str | None) -> ParsedPage:
     # A Page caches its parsed objects until closed, which adds up over a long textbook.
     try:
-        return ParsedPage(page_number=number, text=_page_text(page))
+        return ParsedPage(page_number=number, text=_page_text(page), label=label)
     finally:
         page.close()
 

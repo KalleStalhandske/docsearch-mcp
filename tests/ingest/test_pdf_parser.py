@@ -36,6 +36,34 @@ def test_pages_are_numbered_from_one_and_keep_their_text(tmp_path: Path) -> None
     assert "Section 6 opens" not in document.pages[0].text
 
 
+def test_page_labels_stored_in_the_pdf_are_read(tmp_path: Path) -> None:
+    labels = [(0, "ROMAN_LOWER", 1), (2, "ARABIC", 1)]
+    path = write_pdf(tmp_path / "book.pdf", prose_pages(4), page_labels=labels)
+
+    document = PdfParser().parse(path)
+
+    assert [page.label for page in document.pages] == ["i", "ii", "1", "2"]
+
+
+def test_pages_in_an_unnumbered_label_range_have_no_label(tmp_path: Path) -> None:
+    labels = [(0, None, None), (1, "ARABIC", 1)]
+    path = write_pdf(tmp_path / "cover.pdf", prose_pages(3), page_labels=labels)
+
+    assert [page.label for page in PdfParser().parse(path).pages] == [None, "1", "2"]
+
+
+def test_page_labels_that_repeat_the_page_numbers_are_ignored(tmp_path: Path) -> None:
+    path = write_pdf(tmp_path / "plain.pdf", prose_pages(2), page_labels=[(0, "ARABIC", 1)])
+
+    assert [page.label for page in PdfParser().parse(path).pages] == [None, None]
+
+
+def test_pages_have_no_label_when_the_pdf_stores_none(tmp_path: Path) -> None:
+    path = write_pdf(tmp_path / "prose.pdf", prose_pages(2))
+
+    assert [page.label for page in PdfParser().parse(path).pages] == [None, None]
+
+
 def test_paragraph_breaks_are_recovered_from_line_spacing(tmp_path: Path) -> None:
     path = write_pdf(tmp_path / "prose.pdf", prose_pages(1))
 

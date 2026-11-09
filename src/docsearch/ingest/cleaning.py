@@ -5,6 +5,7 @@ import re
 from collections import defaultdict
 from collections.abc import Collection, Iterable, Sequence
 
+from docsearch.ingest.page_labels import detect_page_labels
 from docsearch.ingest.parsers.base import ParsedPage
 from docsearch.text import normalize_unicode
 
@@ -34,13 +35,22 @@ _CONJUNCTIONS = frozenset({"och", "eller", "respektive", "and", "or", "to"})
 
 
 def clean_pages(pages: Sequence[ParsedPage]) -> list[ParsedPage]:
-    """Clean every page; pages without remaining text are kept with empty text."""
+    """Clean every page; pages without remaining text are kept with empty text.
+
+    Detected printed page numbers fill in the labels the parser did not supply. Detection
+    runs before cleaning, which removes the very lines the numbers are printed on.
+    """
     normalized = [normalize_unicode(page.text) for page in pages]
+    detected = detect_page_labels(normalized)
     texts = [normalize_whitespace(text) for text in remove_repeated_edges(normalized)]
     vocabulary = build_vocabulary(texts)
     return [
-        ParsedPage(page_number=page.page_number, text=join_hyphenated_words(text, vocabulary))
-        for page, text in zip(pages, texts, strict=True)
+        ParsedPage(
+            page_number=page.page_number,
+            text=join_hyphenated_words(text, vocabulary),
+            label=page.label or label,
+        )
+        for page, text, label in zip(pages, texts, detected, strict=True)
     ]
 
 

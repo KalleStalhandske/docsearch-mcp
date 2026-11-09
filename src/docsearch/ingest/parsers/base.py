@@ -7,12 +7,17 @@ from pydantic import BaseModel, ConfigDict
 
 
 class ParsedPage(BaseModel):
-    """Raw text of one page; paragraphs are separated by blank lines."""
+    """Raw text of one page; paragraphs are separated by blank lines.
+
+    The label is the page number printed in the document, such as ``xiii`` or ``321``,
+    when it is known.
+    """
 
     model_config = ConfigDict(frozen=True)
 
     page_number: int
     text: str
+    label: str | None = None
 
 
 class ParsedDocument(BaseModel):
