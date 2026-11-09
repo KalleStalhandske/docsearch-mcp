@@ -13,7 +13,7 @@ from docsearch.ingest.cleaning import clean_pages
 from docsearch.ingest.discovery import discover_files, hash_file, resolve_root
 from docsearch.ingest.parsers import parser_for, supported_extensions
 from docsearch.ingest.parsers.base import ParsedPage
-from docsearch.store.models import EmbeddingInfo, NewChunk, NewDocument, NewPage
+from docsearch.store.models import ChunkSettings, EmbeddingInfo, NewChunk, NewDocument, NewPage
 from docsearch.store.repository import Repository
 
 ProgressCallback = Callable[[str], None]
@@ -66,6 +66,9 @@ def ingest(
     files = discover_files(root, supported_extensions())
     repository.set_embedding_info(
         EmbeddingInfo(model=embedder.model_name, dimension=embedder.dimension)
+    )
+    repository.set_chunk_settings(
+        ChunkSettings(size=options.chunk_size, overlap=options.chunk_overlap)
     )
     summary = IngestSummary()
     for position, path in enumerate(files, start=1):

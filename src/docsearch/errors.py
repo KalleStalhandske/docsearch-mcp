@@ -43,6 +43,19 @@ class ModelMismatchError(DocsearchError):
         )
 
 
+class ChunkSettingsMismatchError(DocsearchError):
+    """The index was built with different chunk settings than the configured ones."""
+
+    def __init__(
+        self, indexed_size: int, indexed_overlap: int, configured_size: int, configured_overlap: int
+    ) -> None:
+        super().__init__(
+            f"The index was built with chunk size {indexed_size} and overlap {indexed_overlap}, "
+            f"but the configured values are {configured_size} and {configured_overlap}. "
+            "Re-ingest with `docsearch ingest <path> --rebuild`, or configure the original values."
+        )
+
+
 class ModelUnavailableError(DocsearchError):
     """The embedding model is unsupported or missing from the local cache."""
 

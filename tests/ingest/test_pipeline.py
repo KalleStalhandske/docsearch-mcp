@@ -2,7 +2,12 @@ from pathlib import Path
 
 import pytest
 
-from docsearch.errors import IngestPathError, ModelMismatchError, ModelUnavailableError
+from docsearch.errors import (
+    ChunkSettingsMismatchError,
+    IngestPathError,
+    ModelMismatchError,
+    ModelUnavailableError,
+)
 from docsearch.ingest.pipeline import IngestOptions, IngestSummary, ingest
 from docsearch.store.repository import Repository
 from tests.fakes import FAKE_DIMENSION, FAKE_MODEL, FakeEmbedder
@@ -328,6 +333,20 @@ def test_different_model_is_refused_before_anything_changes(
 
     with pytest.raises(ModelMismatchError, match="--rebuild"):
         run(docs, blank_repository, FakeEmbedder(model_name="other/model"))
+
+    assert len(blank_repository.list_documents()) == 1
+
+
+def test_different_chunk_settings_are_refused_before_anything_changes(
+    docs: Path, blank_repository: Repository
+) -> None:
+    write_pdf(docs / "doc.pdf", prose_pages(1))
+    run(docs, blank_repository)
+    write_pdf(docs / "new.pdf", prose_pages(1))
+    changed = IngestOptions(chunk_size=500, chunk_overlap=30)
+
+    with pytest.raises(ChunkSettingsMismatchError, match="--rebuild"):
+        ingest(docs, blank_repository, FakeEmbedder(), changed)
 
     assert len(blank_repository.list_documents()) == 1
 

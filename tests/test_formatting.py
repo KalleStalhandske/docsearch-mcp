@@ -12,6 +12,7 @@ from docsearch.formatting import (
 from docsearch.retrieval.base import SearchResult
 from docsearch.store.models import (
     ChunkRecord,
+    ChunkSettings,
     DocumentRecord,
     EmbeddingInfo,
     IndexStats,
@@ -131,17 +132,22 @@ def test_stats_include_totals_and_model() -> None:
         page_count=30,
         chunk_count=90,
         embedding=EmbeddingInfo(model="some/model", dimension=768),
+        chunk_settings=ChunkSettings(size=1000, overlap=150),
     )
 
     assert format_stats(stats) == (
-        "Documents: 2\nPages: 30\nChunks: 90\nEmbedding model: some/model (768 dimensions)"
+        "Documents: 2\nPages: 30\nChunks: 90\nEmbedding model: some/model (768 dimensions)\n"
+        "Chunk settings: 1000 characters, 150 overlap"
     )
 
 
 def test_stats_of_an_empty_index_have_no_model() -> None:
-    stats = IndexStats(document_count=0, page_count=0, chunk_count=0, embedding=None)
+    stats = IndexStats(
+        document_count=0, page_count=0, chunk_count=0, embedding=None, chunk_settings=None
+    )
 
     assert "Embedding model: none" in format_stats(stats)
+    assert "Chunk settings: none" in format_stats(stats)
 
 
 def test_counts_use_the_singular_only_for_one() -> None:

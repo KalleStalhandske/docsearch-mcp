@@ -7,10 +7,16 @@ from typing import Any
 
 import sqlite_vec
 
-from docsearch.errors import AmbiguousDocumentError, DocumentNotFoundError, ModelMismatchError
+from docsearch.errors import (
+    AmbiguousDocumentError,
+    ChunkSettingsMismatchError,
+    DocumentNotFoundError,
+    ModelMismatchError,
+)
 from docsearch.store.database import create_vector_table
 from docsearch.store.models import (
     ChunkRecord,
+    ChunkSettings,
     DocumentRecord,
     EmbeddingInfo,
     IndexStats,
@@ -21,6 +27,8 @@ from docsearch.store.models import (
 
 _META_MODEL = "embedding_model"
 _META_DIMENSION = "embedding_dim"
+_META_CHUNK_SIZE = "chunk_size"
+_META_CHUNK_OVERLAP = "chunk_overlap"
 
 _CHUNK_COLUMNS = """
     c.id AS id,
@@ -55,10 +63,7 @@ class Repository:
 
     def get_embedding_info(self) -> EmbeddingInfo | None:
         """Return the embedding model recorded in the index, if any."""
-        rows = self._connection.execute(
-            "SELECT key, value FROM meta WHERE key IN (?, ?)", (_META_MODEL, _META_DIMENSION)
-        ).fetchall()
-        values = {row["key"]: row["value"] for row in rows}
+        values = self._get_meta(_META_MODEL, _META_DIMENSION)
         if len(values) < 2:
             return None
         return EmbeddingInfo(model=values[_META_MODEL], dimension=int(values[_META_DIMENSION]))
@@ -83,6 +88,36 @@ class Repository:
                 [(_META_MODEL, info.model), (_META_DIMENSION, str(info.dimension))],
             )
             create_vector_table(self._connection, info.dimension)
+
+    def get_chunk_settings(self) -> ChunkSettings | None:
+        """Return the chunk settings recorded in the index, if any."""
+        values = self._get_meta(_META_CHUNK_SIZE, _META_CHUNK_OVERLAP)
+        if len(values) < 2:
+            return None
+        return ChunkSettings(
+            size=int(values[_META_CHUNK_SIZE]), overlap=int(values[_META_CHUNK_OVERLAP])
+        )
+
+    def set_chunk_settings(self, settings: ChunkSettings) -> None:
+        """Record the chunk settings, or check them against those already recorded.
+
+        Raises ChunkSettingsMismatchError if they differ, since an index whose documents
+        were chunked differently would rank them inconsistently. An index built before the
+        settings were recorded has none, so it takes the current ones.
+        """
+        existing = self.get_chunk_settings()
+        if existing is not None and existing != settings:
+            raise ChunkSettingsMismatchError(
+                existing.size, existing.overlap, settings.size, settings.overlap
+            )
+        with self._connection:
+            self._connection.executemany(
+                "INSERT OR REPLACE INTO meta (key, value) VALUES (?, ?)",
+                [
+                    (_META_CHUNK_SIZE, str(settings.size)),
+                    (_META_CHUNK_OVERLAP, str(settings.overlap)),
+                ],
+            )
 
     def get_document_by_path(self, path: str) -> DocumentRecord | None:
         """Return the document stored for an absolute file path, if any."""
@@ -238,6 +273,7 @@ class Repository:
             page_count=row["page_count"],
             chunk_count=row["chunk_count"],
             embedding=self.get_embedding_info(),
+            chunk_settings=self.get_chunk_settings(),
         )
 
     def _delete_by_path(self, path: str) -> None:
@@ -250,6 +286,13 @@ class Repository:
                 (path,),
             )
         self._connection.execute("DELETE FROM documents WHERE path = ?", (path,))
+
+    def _get_meta(self, *keys: str) -> dict[str, str]:
+        placeholders = ", ".join("?" for _ in keys)
+        rows = self._connection.execute(
+            f"SELECT key, value FROM meta WHERE key IN ({placeholders})", keys
+        ).fetchall()
+        return {row["key"]: row["value"] for row in rows}
 
     def _has_vector_table(self) -> bool:
         row = self._connection.execute(

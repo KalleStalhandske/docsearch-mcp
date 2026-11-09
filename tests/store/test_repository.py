@@ -4,9 +4,21 @@ from pathlib import Path
 
 import pytest
 
-from docsearch.errors import AmbiguousDocumentError, DocumentNotFoundError, ModelMismatchError
+from docsearch.errors import (
+    AmbiguousDocumentError,
+    ChunkSettingsMismatchError,
+    DocumentNotFoundError,
+    ModelMismatchError,
+)
 from docsearch.store.database import open_existing, open_for_writing
-from docsearch.store.models import EmbeddingInfo, NewChunk, NewDocument, NewPage, PageRecord
+from docsearch.store.models import (
+    ChunkSettings,
+    EmbeddingInfo,
+    NewChunk,
+    NewDocument,
+    NewPage,
+    PageRecord,
+)
 from docsearch.store.repository import Repository
 
 INGESTED_AT = datetime(2026, 1, 2, 3, 4, tzinfo=UTC)
@@ -320,3 +332,28 @@ def test_vector_search_without_vector_table_is_empty(db_path: Path) -> None:
     assert repository.get_embedding_info() is None
     assert repository.search_vector([1.0], 1) == []
     connection.close()
+
+
+def test_chunk_settings_are_recorded_when_none_are_stored(repository: Repository) -> None:
+    assert repository.get_chunk_settings() is None
+
+    repository.set_chunk_settings(ChunkSettings(size=1000, overlap=150))
+
+    assert repository.get_chunk_settings() == ChunkSettings(size=1000, overlap=150)
+    assert repository.get_stats().chunk_settings == ChunkSettings(size=1000, overlap=150)
+
+
+def test_same_chunk_settings_are_accepted_again(repository: Repository) -> None:
+    repository.set_chunk_settings(ChunkSettings(size=1000, overlap=150))
+
+    repository.set_chunk_settings(ChunkSettings(size=1000, overlap=150))
+
+    assert repository.get_chunk_settings() == ChunkSettings(size=1000, overlap=150)
+
+
+def test_different_chunk_settings_are_refused(repository: Repository) -> None:
+    repository.set_chunk_settings(ChunkSettings(size=1000, overlap=150))
+
+    with pytest.raises(ChunkSettingsMismatchError, match="--rebuild"):
+        repository.set_chunk_settings(ChunkSettings(size=1000, overlap=100))
+    assert repository.get_chunk_settings() == ChunkSettings(size=1000, overlap=150)

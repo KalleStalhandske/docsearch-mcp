@@ -129,6 +129,20 @@ def test_changing_the_model_is_refused_until_rebuild(
     assert "Documents added: 2" in capsys.readouterr().out
 
 
+def test_changing_the_chunk_size_is_refused_until_rebuild(
+    docs: Path, data_dir: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    run_ingest(docs, data_dir)
+    other = ["ingest", str(docs), "--data-dir", str(data_dir), "--chunk-size", "500"]
+    capsys.readouterr()
+
+    assert main(other) == 1
+    assert "--rebuild" in capsys.readouterr().err
+
+    assert main([*other, "--rebuild"]) == 0
+    assert "Documents added: 2" in capsys.readouterr().out
+
+
 def test_search_after_changing_the_model_is_refused(
     docs: Path, data_dir: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:

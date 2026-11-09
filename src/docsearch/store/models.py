@@ -16,6 +16,13 @@ class EmbeddingInfo(_Record):
     dimension: int
 
 
+class ChunkSettings(_Record):
+    """The chunk size and overlap an index was built with, in characters."""
+
+    size: int
+    overlap: int
+
+
 class NewPage(_Record):
     """Cleaned text of one page and its printed page number, ready to be stored."""
 
@@ -95,3 +102,4 @@ class IndexStats(_Record):
     page_count: int
     chunk_count: int
     embedding: EmbeddingInfo | None
+    chunk_settings: ChunkSettings | None

@@ -179,7 +179,7 @@ Command line flags take precedence over environment variables.
 
 The database and the model cache are both stored in the data directory, never in the repository.
 
-**After changing the model or the chunk settings, run `docsearch ingest <path> --rebuild`.** The index records its model and refuses to mix in vectors from another one. Chunk settings are not recorded, so without a rebuild only new or changed files use the new values.
+**After changing the model or the chunk settings, run `docsearch ingest <path> --rebuild`.** The index records both and refuses to ingest with different ones, since mixing them would rank documents inconsistently. `docsearch stats` shows the recorded values. An index created before chunk settings were recorded takes on the current ones at its next ingest.
 
 ## Design decisions
 

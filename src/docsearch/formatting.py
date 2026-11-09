@@ -61,11 +61,17 @@ def format_stats(stats: IndexStats) -> str:
         if stats.embedding
         else "none"
     )
+    chunking = (
+        f"{stats.chunk_settings.size} characters, {stats.chunk_settings.overlap} overlap"
+        if stats.chunk_settings
+        else "none"
+    )
     return (
         f"Documents: {stats.document_count}\n"
         f"Pages: {stats.page_count}\n"
         f"Chunks: {stats.chunk_count}\n"
-        f"Embedding model: {model}"
+        f"Embedding model: {model}\n"
+        f"Chunk settings: {chunking}"
     )
 
 
