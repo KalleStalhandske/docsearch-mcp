@@ -6,7 +6,7 @@ import pytest
 
 from docsearch.errors import AmbiguousDocumentError, DocumentNotFoundError, ModelMismatchError
 from docsearch.store.database import open_existing, open_for_writing
-from docsearch.store.models import EmbeddingInfo, NewChunk, NewDocument, NewPage
+from docsearch.store.models import EmbeddingInfo, NewChunk, NewDocument, NewPage, PageRecord
 from docsearch.store.repository import Repository
 
 INGESTED_AT = datetime(2026, 1, 2, 3, 4, tzinfo=UTC)
@@ -18,7 +18,10 @@ def make_document(
     texts: tuple[str, ...] = ("Boyce-Codd normal form", "Query optimization"),
     embedding: tuple[float, ...] = (1.0, 0.0, 0.0, 0.0),
     content_hash: str = "hash",
+    *,
+    labels: tuple[str | None, ...] = (),
 ) -> NewDocument:
+    page_labels = labels or (None,) * len(texts)
     return NewDocument(
         path=path,
         file_name=path.rsplit("/", maxsplit=1)[-1],
@@ -26,7 +29,10 @@ def make_document(
         content_hash=content_hash,
         page_count=len(texts),
         ingested_at=INGESTED_AT,
-        pages=[NewPage(page_number=i, text=text) for i, text in enumerate(texts, start=1)],
+        pages=[
+            NewPage(page_number=i, text=text, label=label)
+            for i, (text, label) in enumerate(zip(texts, page_labels, strict=True), start=1)
+        ],
         chunks=[
             NewChunk(page_number=i, chunk_index=i - 1, text=text, embedding=list(embedding))
             for i, text in enumerate(texts, start=1)
@@ -101,7 +107,7 @@ def test_delete_document_removes_everything(repository: Repository, db_path: Pat
     repository.delete_document("/docs/databases.pdf")
 
     assert repository.list_documents() == []
-    assert repository.get_page_text(document_id, 1) is None
+    assert repository.get_page(document_id, 1) is None
     assert repository.search_keyword('"normal"', 5) == []
     assert repository.search_vector([1.0, 0.0, 0.0, 0.0], 5) == []
     # search_vector joins chunks, which would hide orphaned rows in the vector table.
@@ -117,11 +123,23 @@ def test_document_ids_are_not_reused_after_deletion(repository: Repository) -> N
     assert repository.save_document(make_document()) != first_id
 
 
-def test_get_page_text(repository: Repository) -> None:
-    document_id = repository.save_document(make_document())
+def test_get_page(repository: Repository) -> None:
+    document_id = repository.save_document(make_document(labels=("v", "vi")))
 
-    assert repository.get_page_text(document_id, 2) == "Query optimization"
-    assert repository.get_page_text(document_id, 3) is None
+    assert repository.get_page(document_id, 2) == PageRecord(
+        page_number=2, label="vi", text="Query optimization"
+    )
+    assert repository.get_page(document_id, 3) is None
+
+
+def test_searches_return_the_printed_page_number(repository: Repository) -> None:
+    repository.save_document(make_document(labels=("17", None)))
+
+    [keyword] = repository.search_keyword('"normal"', 5)
+    vector = repository.search_vector([1.0, 0.0, 0.0, 0.0], 5)
+
+    assert keyword.chunk.page_label == "17"
+    assert {(r.chunk.page_number, r.chunk.page_label) for r in vector} == {(1, "17"), (2, None)}
 
 
 def test_keyword_search_returns_citation_fields(repository: Repository) -> None:

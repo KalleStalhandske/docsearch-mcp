@@ -135,7 +135,11 @@ def _ingest_file(
 
 
 def _pages_with_text(pages: list[ParsedPage]) -> list[NewPage]:
-    return [NewPage(page_number=page.page_number, text=page.text) for page in pages if page.text]
+    return [
+        NewPage(page_number=page.page_number, text=page.text, label=page.label)
+        for page in pages
+        if page.text
+    ]
 
 
 def _record_saved(path: Path, replaced: bool, chunk_count: int, summary: IngestSummary) -> str:

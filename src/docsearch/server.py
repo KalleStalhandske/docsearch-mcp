@@ -28,7 +28,8 @@ logger = logging.getLogger(__name__)
 
 _INSTRUCTIONS = (
     "Searches the user's own indexed PDF documents. Cite the file name and page for every "
-    "claim based on the results."
+    "claim based on the results, exactly as each result label gives them, including both the "
+    "printed page and the PDF page where a label shows both."
 )
 
 

@@ -17,9 +17,18 @@ class EmbeddingInfo(_Record):
 
 
 class NewPage(_Record):
-    """Cleaned text of one page, ready to be stored."""
+    """Cleaned text of one page and its printed page number, ready to be stored."""
 
     page_number: int
+    text: str
+    label: str | None = None
+
+
+class PageRecord(_Record):
+    """A stored page: its PDF page number, printed page number if known, and text."""
+
+    page_number: int
+    label: str | None
     text: str
 
 
@@ -67,6 +76,7 @@ class ChunkRecord(_Record):
     file_name: str
     title: str
     page_number: int
+    page_label: str | None
     chunk_index: int
     text: str
 

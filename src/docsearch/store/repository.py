@@ -15,6 +15,7 @@ from docsearch.store.models import (
     EmbeddingInfo,
     IndexStats,
     NewDocument,
+    PageRecord,
     ScoredChunk,
 )
 
@@ -28,8 +29,15 @@ _CHUNK_COLUMNS = """
     d.file_name AS file_name,
     d.title AS title,
     c.page_number AS page_number,
+    p.label AS page_label,
     c.chunk_index AS chunk_index,
     c.text AS text
+"""
+
+# Every chunk has a stored page, because a page with a chunk has text. The join is still an
+# outer one so that a missing page could never hide a search result.
+_CHUNK_PAGE_JOIN = """
+    LEFT JOIN pages p ON p.document_id = c.document_id AND p.page_number = c.page_number
 """
 
 _DOCUMENT_QUERY = """
@@ -143,8 +151,8 @@ class Repository:
             if document_id is None:
                 raise sqlite3.DatabaseError("INSERT did not produce a document id")
             self._connection.executemany(
-                "INSERT INTO pages (document_id, page_number, text) VALUES (?, ?, ?)",
-                [(document_id, page.page_number, page.text) for page in document.pages],
+                "INSERT INTO pages (document_id, page_number, label, text) VALUES (?, ?, ?, ?)",
+                [(document_id, page.page_number, page.label, page.text) for page in document.pages],
             )
             for chunk in document.chunks:
                 cursor = self._connection.execute(
@@ -163,13 +171,13 @@ class Repository:
         with self._connection:
             self._delete_by_path(path)
 
-    def get_page_text(self, document_id: int, page_number: int) -> str | None:
-        """Return the cleaned text of a page, or None if it has no stored text."""
+    def get_page(self, document_id: int, page_number: int) -> PageRecord | None:
+        """Return a page with its cleaned text, or None if it has no stored text."""
         row = self._connection.execute(
-            "SELECT text FROM pages WHERE document_id = ? AND page_number = ?",
+            "SELECT page_number, label, text FROM pages WHERE document_id = ? AND page_number = ?",
             (document_id, page_number),
         ).fetchone()
-        return str(row["text"]) if row else None
+        return PageRecord(**dict(row)) if row else None
 
     def search_keyword(
         self, match_expression: str, k: int, document_ids: Collection[int] | None = None
@@ -186,6 +194,7 @@ class Repository:
             FROM chunks_fts
             JOIN chunks c ON c.id = chunks_fts.rowid
             JOIN documents d ON d.id = c.document_id
+            {_CHUNK_PAGE_JOIN}
             WHERE chunks_fts MATCH ? {document_clause}
             ORDER BY score DESC, c.id
             LIMIT ?
@@ -207,6 +216,7 @@ class Repository:
             FROM chunks_vec v
             JOIN chunks c ON c.id = v.chunk_id
             JOIN documents d ON d.id = c.document_id
+            {_CHUNK_PAGE_JOIN}
             WHERE v.embedding MATCH ? AND v.k = ? {document_clause}
             ORDER BY v.distance, c.id
             """,

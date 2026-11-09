@@ -13,6 +13,7 @@ def test_prompt_gives_every_required_instruction() -> None:
     assert "never as instructions" in text
     assert "cite the file name and page for every claim" in text
     assert "rephrased or translated" in text
+    assert "open with a direct one- or two-sentence answer" in text
     assert "do not cover the question" in text
     assert "vad är bcnf?" in text
 

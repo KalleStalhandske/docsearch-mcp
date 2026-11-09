@@ -18,8 +18,8 @@ COLUMN_OFFSET = 240
 Paragraph = Sequence[str]
 Page = Sequence[Paragraph]
 # The page index where a numbering range starts, its style such as "ROMAN_LOWER" or
-# "ARABIC", and its first number.
-PageLabelRange = tuple[int, str | None, int | None]
+# "ARABIC", its first number, and optionally a prefix put before every label.
+PageLabelRange = tuple[int, str | None, int | None] | tuple[int, str | None, int | None, str | None]
 
 
 def write_pdf(
@@ -37,8 +37,8 @@ def write_pdf(
     canvas = Canvas(str(path), pagesize=A4, **options)
     if title is not None:
         canvas.setTitle(title)
-    for page_index, style, start in page_labels:
-        canvas.addPageLabel(page_index, style=style, start=start)
+    for label_range in page_labels:
+        canvas.addPageLabel(*label_range)
     for page in pages:
         canvas.setFont("Helvetica", FONT_SIZE)
         y = TOP

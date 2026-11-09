@@ -17,7 +17,7 @@ It was built for course material in Swedish and English, and searching across th
 ## Features
 
 - **Three retrieval strategies behind one interface:** keyword (FTS5 and BM25), vector (sqlite-vec) and hybrid (reciprocal rank fusion, the default)
-- **Citations:** every result carries its file name and page, and chunks never cross a page boundary
+- **Citations:** every result carries its file name and page, and chunks never cross a page boundary. Where a book prints its own page numbers, results give both the printed page and the PDF page, as in `book.pdf, p. 321, PDF p. 344`
 - **Incremental ingestion:** unchanged files are skipped by content hash, changed files are re-indexed, and `--prune` removes deleted ones
 - **PDF cleanup:** removes running headers, footers and page numbers, rejoins hyphenated words, and reads two-column papers column by column
 - **Slide detection:** lecture slides get one chunk per page instead of being split by size
@@ -150,7 +150,7 @@ Use the same `--data-dir` and `--model` for `ingest`, `search` and `serve`, sinc
 | --- | --- | --- |
 | `search_documents` | Tool | Search with `query`, and optionally `k` (default 6, maximum 20), `document` and `strategy` |
 | `list_documents` | Tool | List indexed documents with title, page count, chunk count and ingestion time |
-| `get_page` | Tool | Read the full cleaned text of one page |
+| `get_page` | Tool | Read the full cleaned text of one page, given its PDF page number |
 | `ask_documents` | Prompt | Answer only from the documents, cite every claim, and retry with rephrased or translated queries |
 
 ## Command line
@@ -224,6 +224,7 @@ MCP clients wait for the server to initialize, so slow imports are deferred and 
 - **Text-based PDFs only.** There is no OCR in this version. Documents without any extractable text are reported at ingestion and listed as such.
 - **Cross-language results rank best with vector search.** The keyword side of hybrid search only matches words in the query's language, so same-language hits can outrank a better passage in another language. The `ask_documents` prompt therefore tells the model to also search with a translated query.
 - **Reading order follows the order stored in the PDF.** This reads two-column papers correctly, but a file storing its text in another order is read in that order. Figures and tables often extract poorly, and sideways text is reduced to a run of words.
+- **Printed page numbers are read from headers and footers** when the PDF does not store page labels. A number is used only when nearby pages carry numbers that rise in step with it, so pages without one, such as chapter openers, are cited by their PDF page alone. `get_page` takes the PDF page number, not the printed one.
 - **Header and footer removal is heuristic.** Headers that change with each chapter stay in the text. A heading numbered exactly like the pages, such as one "Uppgift N" per page, is removed like a page number.
 - **Hyphenation is best effort.** A lowercase compound broken at a line end, such as `write-` / `ahead`, is joined into one word unless the document uses the hyphenated form elsewhere and never the joined one.
 - **A document's identity is its path.** A moved file is indexed again as a new document, and the old entry stays until `--prune` is run. To protect against an unmounted drive, `--prune` removes nothing when the path has no documents left, so clear an emptied folder by pruning from a parent folder or with `--rebuild`. Symlinked subdirectories are not followed, and on case-insensitive mounts such as `/mnt/c`, different casing of a path counts as a different document.

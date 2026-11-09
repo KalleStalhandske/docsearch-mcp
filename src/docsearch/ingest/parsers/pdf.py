@@ -93,7 +93,8 @@ def embedded_page_labels(document: PDFDocument, page_count: int) -> list[str | N
         return missing
     if all(label == str(number) for number, label in enumerate(labels, start=1)):
         return missing
-    found: list[str | None] = [label or None for label in labels]
+    # Labels end up in citation headers, so stray whitespace and line breaks are collapsed.
+    found: list[str | None] = [" ".join(label.split()) or None for label in labels]
     return found + missing[len(found) :]
 
 

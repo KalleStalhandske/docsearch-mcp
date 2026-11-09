@@ -15,7 +15,13 @@ class GetPageInput(BaseModel):
     document: NonBlankStr = Field(
         description="Document id or file name, as shown by search_documents or list_documents."
     )
-    page: int = Field(ge=1, description="Page number, starting at 1.")
+    page: int = Field(
+        ge=1,
+        description=(
+            "PDF page number, counted from 1 at the start of the file. Search results give it "
+            "after 'PDF p.' when the printed page number differs."
+        ),
+    )
 
 
 def _handle(context: ToolContext, arguments: GetPageInput) -> str:
@@ -25,12 +31,12 @@ def _handle(context: ToolContext, arguments: GetPageInput) -> str:
             f"{document.file_name} has {format_count(document.page_count, 'page')}, "
             f"so there is no page {arguments.page}."
         )
-    text = context.repository.get_page_text(document.id, arguments.page)
-    if text is None:
+    page = context.repository.get_page(document.id, arguments.page)
+    if page is None:
         raise PageNotFoundError(
             f"Page {arguments.page} of {document.file_name} has no extractable text."
         )
-    return format_page(document, arguments.page, text)
+    return format_page(document, page)
 
 
 TOOL = Tool(

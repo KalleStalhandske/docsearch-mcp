@@ -52,6 +52,13 @@ def test_pages_in_an_unnumbered_label_range_have_no_label(tmp_path: Path) -> Non
     assert [page.label for page in PdfParser().parse(path).pages] == [None, "1", "2"]
 
 
+def test_whitespace_in_page_labels_is_collapsed(tmp_path: Path) -> None:
+    labels = [(0, None, None, "  "), (1, "ARABIC", 7, " Part\n  A ")]
+    path = write_pdf(tmp_path / "padded.pdf", prose_pages(2), page_labels=labels)
+
+    assert [page.label for page in PdfParser().parse(path).pages] == [None, "Part A 7"]
+
+
 def test_page_labels_that_repeat_the_page_numbers_are_ignored(tmp_path: Path) -> None:
     path = write_pdf(tmp_path / "plain.pdf", prose_pages(2), page_labels=[(0, "ARABIC", 1)])
 

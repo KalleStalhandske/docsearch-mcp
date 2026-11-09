@@ -4,7 +4,7 @@ from collections.abc import Sequence
 from datetime import UTC
 
 from docsearch.retrieval.base import SearchResult
-from docsearch.store.models import DocumentRecord, IndexStats
+from docsearch.store.models import DocumentRecord, IndexStats, PageRecord
 
 
 def format_results(query: str, results: Sequence[SearchResult]) -> str:
@@ -17,8 +17,7 @@ def format_results(query: str, results: Sequence[SearchResult]) -> str:
     # Labels look unlike anything in a document. A reference list contains lines such as
     # "[2] Smith, ...", and those must not be mistaken for another result to cite.
     return "\n\n".join(
-        f"--- Result {number}: {result.chunk.file_name}, page {result.chunk.page_number} ---\n"
-        f"{result.chunk.text}"
+        f"--- Result {number}: {_cite_chunk(result)} ---\n{result.chunk.text}"
         for number, result in enumerate(results, start=1)
     )
 
@@ -38,9 +37,21 @@ def format_documents(documents: Sequence[DocumentRecord]) -> str:
     return "\n".join(_format_document(document) for document in documents)
 
 
-def format_page(document: DocumentRecord, page_number: int, text: str) -> str:
+def format_page(document: DocumentRecord, page: PageRecord) -> str:
     """Label the text of one page with the file name and page to cite."""
-    return f"{document.file_name}, page {page_number} of {document.page_count}\n\n{text}"
+    citation = format_citation(document.file_name, page.page_number, page.label)
+    return f"{citation} of {document.page_count}\n\n{page.text}"
+
+
+def format_citation(file_name: str, page_number: int, label: str | None) -> str:
+    """Name a page by its printed number, followed by its PDF page number if they differ.
+
+    Readers of a printed book look up the printed number, while a PDF viewer and get_page
+    need the position in the file, so both are given whenever they disagree.
+    """
+    if label is None or label == str(page_number):
+        return f"{file_name}, p. {page_number}"
+    return f"{file_name}, p. {label}, PDF p. {page_number}"
 
 
 def format_stats(stats: IndexStats) -> str:
@@ -56,6 +67,11 @@ def format_stats(stats: IndexStats) -> str:
         f"Chunks: {stats.chunk_count}\n"
         f"Embedding model: {model}"
     )
+
+
+def _cite_chunk(result: SearchResult) -> str:
+    chunk = result.chunk
+    return format_citation(chunk.file_name, chunk.page_number, chunk.page_label)
 
 
 def _format_document(document: DocumentRecord) -> str:

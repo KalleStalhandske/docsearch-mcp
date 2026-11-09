@@ -1,6 +1,7 @@
 from datetime import UTC, datetime, timedelta, timezone
 
 from docsearch.formatting import (
+    format_citation,
     format_count,
     format_documents,
     format_nothing_searchable,
@@ -9,10 +10,16 @@ from docsearch.formatting import (
     format_stats,
 )
 from docsearch.retrieval.base import SearchResult
-from docsearch.store.models import ChunkRecord, DocumentRecord, EmbeddingInfo, IndexStats
+from docsearch.store.models import (
+    ChunkRecord,
+    DocumentRecord,
+    EmbeddingInfo,
+    IndexStats,
+    PageRecord,
+)
 
 
-def result(file_name: str, page: int, text: str) -> SearchResult:
+def result(file_name: str, page: int, text: str, label: str | None = None) -> SearchResult:
     return SearchResult(
         chunk=ChunkRecord(
             id=page,
@@ -21,6 +28,7 @@ def result(file_name: str, page: int, text: str) -> SearchResult:
             file_name=file_name,
             title="Title",
             page_number=page,
+            page_label=label,
             chunk_index=0,
             text=text,
         ),
@@ -51,9 +59,20 @@ def test_results_are_numbered_and_labeled_with_file_and_page() -> None:
     )
 
     assert text == (
-        "--- Result 1: a.pdf, page 3 ---\nFirst text.\n\n"
-        "--- Result 2: b.pdf, page 7 ---\nSecond text."
+        "--- Result 1: a.pdf, p. 3 ---\nFirst text.\n\n--- Result 2: b.pdf, p. 7 ---\nSecond text."
     )
+
+
+def test_results_with_a_printed_page_number_give_both_numbers() -> None:
+    text = format_results("query", [result("book.pdf", 344, "Text.", label="321")])
+
+    assert text.startswith("--- Result 1: book.pdf, p. 321, PDF p. 344 ---\n")
+
+
+def test_citation_names_the_pdf_page_once_when_the_printed_number_agrees() -> None:
+    assert format_citation("a.pdf", 5, "5") == "a.pdf, p. 5"
+    assert format_citation("a.pdf", 5, None) == "a.pdf, p. 5"
+    assert format_citation("a.pdf", 12, "xii") == "a.pdf, p. xii, PDF p. 12"
 
 
 def test_reference_lists_in_chunks_do_not_look_like_results() -> None:
@@ -95,7 +114,15 @@ def test_empty_document_list_points_to_ingest() -> None:
 
 
 def test_page_is_labeled_for_citation() -> None:
-    assert format_page(document(), 2, "Body") == "databases.pdf, page 2 of 12\n\nBody"
+    page = PageRecord(page_number=2, label=None, text="Body")
+
+    assert format_page(document(), page) == "databases.pdf, p. 2 of 12\n\nBody"
+
+
+def test_page_with_a_printed_number_is_labeled_with_both_numbers() -> None:
+    page = PageRecord(page_number=4, label="2", text="Body")
+
+    assert format_page(document(), page) == "databases.pdf, p. 2, PDF p. 4 of 12\n\nBody"
 
 
 def test_stats_include_totals_and_model() -> None:

@@ -12,7 +12,7 @@ from docsearch.errors import (
     SchemaVersionError,
 )
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 
 _BUSY_TIMEOUT_MS = 5000
 
@@ -39,6 +39,7 @@ CREATE TABLE documents (
 CREATE TABLE pages (
     document_id INTEGER NOT NULL REFERENCES documents (id) ON DELETE CASCADE,
     page_number INTEGER NOT NULL,
+    label       TEXT,
     text        TEXT NOT NULL,
     PRIMARY KEY (document_id, page_number)
 );

@@ -57,8 +57,10 @@ TOOL = Tool(
     description=(
         "Search the user's indexed PDF documents and return the most relevant passages, each "
         "labeled with its file name and page. Cite the file name and page for every claim "
-        "based on these results. The documents may be in more than one language; if results "
-        "are weak, search again with a rephrased or translated query."
+        "based on these results, exactly as the result label gives them; where a label shows "
+        "both a printed page and a PDF page, cite both. Open the answer with the passage that "
+        "states it most plainly, such as a definition. The documents may be in more than one "
+        "language; if results are weak, search again with a rephrased or translated query."
     ),
     input_model=SearchDocumentsInput,
     handler=_handle,

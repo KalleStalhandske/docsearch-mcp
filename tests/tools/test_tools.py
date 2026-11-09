@@ -1,6 +1,7 @@
 import importlib
 import pkgutil
 from datetime import UTC, datetime
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -13,11 +14,13 @@ from docsearch.errors import (
     ModelMismatchError,
     PageNotFoundError,
 )
+from docsearch.ingest.pipeline import IngestOptions, ingest
 from docsearch.store.models import NewDocument
 from docsearch.store.repository import Repository
 from docsearch.tools import TOOLS, get_page, list_documents, search_documents
 from docsearch.tools.base import Tool, ToolContext
 from tests.fakes import FakeEmbedder
+from tests.pdf_factory import prose_pages, write_pdf
 
 SEARCH = search_documents.TOOL
 LIST = list_documents.TOOL
@@ -65,7 +68,7 @@ def test_search_returns_labeled_results_with_every_strategy(
     output = SEARCH.run(context, {"query": "transactions", "strategy": strategy, "k": 2})
 
     assert output.startswith("--- Result 1: ")
-    assert ", page " in output
+    assert ", p. " in output
     assert output.count("--- Result") == 2
 
 
@@ -197,9 +200,24 @@ def test_list_rejects_arguments(context: ToolContext) -> None:
 def test_get_page_returns_the_page_with_a_citation_label(context: ToolContext) -> None:
     output = PAGE.run(context, {"document": "databases.pdf", "page": 2})
 
-    assert output.startswith("databases.pdf, page 2 of 3\n\n")
+    assert output.startswith("databases.pdf, p. 2 of 3\n\n")
     assert "Section 6 opens" in output
     assert "Section 3 opens" not in output
+
+
+def test_tools_cite_printed_and_pdf_pages(tmp_path: Path, blank_repository: Repository) -> None:
+    labels = [(0, "ROMAN_LOWER", 1), (1, "ARABIC", 1)]
+    write_pdf(tmp_path / "book.pdf", prose_pages(2), page_labels=labels)
+    embedder = FakeEmbedder()
+    ingest(tmp_path, blank_repository, embedder, IngestOptions(chunk_size=300, chunk_overlap=30))
+    context = ToolContext(repository=blank_repository, embedder=embedder)
+
+    search = SEARCH.run(context, {"query": "Section 6 opens", "k": 20})
+    page = PAGE.run(context, {"document": "book.pdf", "page": 2})
+
+    assert "book.pdf, p. 1, PDF p. 2 ---" in search
+    assert "book.pdf, p. i, PDF p. 1 ---" in search
+    assert page.startswith("book.pdf, p. 1, PDF p. 2 of 2\n\n")
 
 
 def test_get_page_accepts_a_document_id(context: ToolContext) -> None:
@@ -207,7 +225,7 @@ def test_get_page_accepts_a_document_id(context: ToolContext) -> None:
 
     output = PAGE.run(context, {"document": str(document_id), "page": 1})
 
-    assert output.startswith("databases.pdf, page 1")
+    assert output.startswith("databases.pdf, p. 1")
 
 
 def test_get_page_beyond_the_end_says_how_many_pages_exist(context: ToolContext) -> None:

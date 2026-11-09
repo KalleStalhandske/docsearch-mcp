@@ -20,6 +20,7 @@ def result(chunk_id: int, score: float = 1.0) -> SearchResult:
             file_name="a.pdf",
             title="A",
             page_number=1,
+            page_label=None,
             chunk_index=chunk_id,
             text=f"chunk {chunk_id}",
         ),

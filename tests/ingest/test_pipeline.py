@@ -188,9 +188,31 @@ def test_pages_without_text_are_skipped_but_still_counted(
 
     [document] = blank_repository.list_documents()
     assert document.page_count == 3
-    assert blank_repository.get_page_text(document.id, 1) == "First page text"
-    assert blank_repository.get_page_text(document.id, 2) is None
-    assert blank_repository.get_page_text(document.id, 3) == "Third page text"
+    pages = [blank_repository.get_page(document.id, number) for number in (1, 2, 3)]
+    assert [page.text if page else None for page in pages] == [
+        "First page text",
+        None,
+        "Third page text",
+    ]
+
+
+def test_printed_page_numbers_are_stored_and_cited(
+    docs: Path, blank_repository: Repository
+) -> None:
+    labels = [(0, "ROMAN_LOWER", 1), (1, "ARABIC", 1)]
+    write_pdf(docs / "book.pdf", prose_pages(3), page_labels=labels)
+
+    run(docs, blank_repository)
+
+    [document] = blank_repository.list_documents()
+    pages = [blank_repository.get_page(document.id, number) for number in (1, 2, 3)]
+    assert [page.label for page in pages if page is not None] == ["i", "1", "2"]
+    results = blank_repository.search_keyword('"Section"', 10)
+    assert {(r.chunk.page_number, r.chunk.page_label) for r in results} == {
+        (1, "i"),
+        (2, "1"),
+        (3, "2"),
+    }
 
 
 def test_unreadable_file_is_reported_and_others_continue(
